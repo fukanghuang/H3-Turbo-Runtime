@@ -9,17 +9,29 @@ venv/
 env/
 
 # Large model checkpoints, weights, and generation outputs
+# Anchored to the repository root so that runtime/models/ stays tracked
 weights/
 condition-models/
+/models/
+/checkpoints/
+/pretrained/
 # External workbench: ClipProj plugin and condition weights
 /workbench/
 runs/
 output/
+outputs/
 *.safetensors
+*.safetensors.index.json
 *.pt
+*.pt2
 *.pth
+*.ckpt
 *.bin
+*.gguf
 *.onnx
+*.npz
+*.msgpack
+*.h5
 *.mp4
 *.wav
 *.f32le
