@@ -1,0 +1,16 @@
+{
+  "encoder": "32b",
+  "note": "官方 MiniMax H3 条件编码器：Qwen3-VL-32B 截断到 64 层里的前 50 层，hidden 5120，无 final norm 与 lm_head，输出维度与 H3 主干 condition_proj 的输入维度一致，不需要 ClipProj。",
+  "conditioning_weights": [
+    {
+      "id": "text_encoder",
+      "name": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+      "bytes": 15687142551,
+      "sha256": "35a88d51044231fe332301d7a62aa81e3f2cba62febeb446e2c1e3e0ef76f2c6",
+      "source": "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+      "original_author": "Comfy-Org",
+      "original_release": "https://huggingface.co/Comfy-Org/MiniMax-H3",
+      "note": "官方蓝图 Image to Video (MiniMax H3) 的原生条件编码器，NVFP4 量化后约 15.7 GB。"
+    }
+  ]
+}

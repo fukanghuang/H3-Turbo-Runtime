@@ -10,7 +10,7 @@ from urllib import request, error
 ROOT = Path(__file__).resolve().parents[1]
 import sys
 sys.path.insert(0, str(ROOT / "runtime"))
-from model_assets import selected_weights
+from model_assets import selected_conditioning, selected_weights
 MANIFEST = ROOT / 'runtime/models/manifest.json'
 
 
@@ -70,6 +70,8 @@ def main():
     parser.add_argument('--condition-models', type=Path, default=ROOT / 'workbench' / 'condition-models')
     parser.add_argument('--skip-conditioning', action='store_true', help='Skip text encoder and ClipProj weights; enough for CLI rendering with a pre-encoded condition')
     parser.add_argument('--variant', choices=('fl2va', 'ref2va'), default='fl2va')
+    parser.add_argument('--text-encoder', choices=('4b', '32b'), default='4b',
+                        help='Conditioning text encoder; 32b is the official Qwen3-VL-32B and needs no ClipProj')
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument('--check', action='store_true', help='Offline SHA-256 verification')
     mode.add_argument('--fetch', action='store_true', help='Download missing and verify')
@@ -77,8 +79,14 @@ def main():
     data = json.loads(MANIFEST.read_text())
     items = [(x, args.models) for x in selected_weights(data, args.variant)]
     if not args.skip_conditioning:
-        items += [(x, args.condition_models) for x in data['conditioning_weights']]
-    print('Required weight files:', len(items), 'total GB:', round(sum(x['bytes'] for x, _ in items) / 1e9, 3), flush=True)
+        items += [(x, args.condition_models) for x in selected_conditioning(data, args.text_encoder)]
+    total = sum(x['bytes'] for x, _ in items)
+    missing = [(x, folder) for x, folder in items
+               if not (folder / x['name']).is_file()
+               or (folder / x['name']).stat().st_size != x['bytes']]
+    print('清单 %d 个文件，合计 %.2f GB；其中需要下载 %d 个，合计 %.2f GB'
+          % (len(items), total / 1e9, len(missing), sum(x['bytes'] for x, _ in missing) / 1e9),
+          flush=True)
     failed = False
     for item, folder in items:
         if args.check:
@@ -89,7 +97,8 @@ def main():
             download(item, folder)
     if failed:
         parser.exit(1, 'Weight validation failed\n')
-    print('All required weight files verified for variant', args.variant, flush=True)
+    print('All required weight files verified for variant', args.variant,
+          'with text encoder', args.text_encoder, flush=True)
 
 
 if __name__ == '__main__':

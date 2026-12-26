@@ -17,6 +17,28 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "runtime" / "src"))
 from conditioning import encode_condition
 from media import image as read_image, video as read_video, audio as read_audio
 
+# 官方条件编码器直接输出 5120 维隐状态，与 H3 主干 condition_proj 的输入维度一致。
+# 社区 4B 通道只有 2560 维，需要 ClipProj 把它第 24 层的输出映射到同一维度。
+TEXT_ENCODERS = {
+    "4b": {
+        "file": "qwen3vl_4b_int8_convrot.safetensors",
+        "clip_type": "krea2",
+        "projection": True,
+        "prefix24": True,
+        "reserve_vram": 4.5,
+        "dynamic_vram": False,
+    },
+    "32b": {
+        "file": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+        "clip_type": "minimax",
+        "projection": False,
+        "prefix24": False,
+        # 官方权重比显存还大，必须让 ComfyUI 按可用显存动态卸载部分层到 CPU
+        "reserve_vram": 1.0,
+        "dynamic_vram": True,
+    },
+}
+
 
 def load_projection(plugin_root):
     spec = importlib.util.spec_from_file_location(
@@ -33,13 +55,17 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--comfy", type=Path, required=True)
     parser.add_argument("--models", type=Path, required=True)
-    parser.add_argument("--reserve-vram", type=float, default=4.5)
+    parser.add_argument("--reserve-vram", type=float, default=None)
     parser.add_argument("--workbench", type=Path, required=True)
     parser.add_argument("--request", type=Path, required=True)
+    parser.add_argument("--text-encoder", choices=sorted(TEXT_ENCODERS),
+                        default=os.getenv("H3_TEXT_ENCODER", "4b"),
+                        help="H3 条件编码器 (H3_TEXT_ENCODER)")
     parser.add_argument("--projection", choices=("v3-mlp", "v3.1"),
                         default=os.getenv("H3_CLIPPROJ_VERSION", "v3.1"),
                         help="ClipProj condition encoder (H3_CLIPPROJ_VERSION for ComfyUI)")
     args = parser.parse_args()
+    encoder = TEXT_ENCODERS[args.text_encoder]
     task = args.request.parent
     request = json.loads(args.request.read_text(encoding="utf-8"))
     geometry = from_seconds(request.get("duration_s", 5.0),
@@ -54,8 +80,11 @@ def main():
     archive_models = args.models
 
     sys.path.insert(1, str(comfy))
-    sys.argv = [sys.argv[0], "--fp16-vae", "--reserve-vram", str(args.reserve_vram), "--disable-xformers",
-                "--disable-pinned-memory", "--use-ck-attention", "--disable-dynamic-vram"]
+    reserve_vram = args.reserve_vram if args.reserve_vram is not None else encoder["reserve_vram"]
+    sys.argv = [sys.argv[0], "--fp16-vae", "--reserve-vram", str(reserve_vram), "--disable-xformers",
+                "--disable-pinned-memory", "--use-ck-attention"]
+    if not encoder["dynamic_vram"]:
+        sys.argv.append("--disable-dynamic-vram")
     import comfy.options
     comfy.options.enable_args_parsing()
 
@@ -76,7 +105,7 @@ def main():
     torch.cuda.reset_peak_memory_stats()
     start = perf_counter()
 
-    projection = load_projection(args.workbench / "ClipProj")
+    projection = load_projection(args.workbench / "ClipProj") if encoder["projection"] else None
     for category in ("text_encoders", "clip_projections"):
         folder_paths.add_model_folder_path(category, str(condition_models), is_default=True)
     folder_paths.add_model_folder_path("vae", str(archive_models), is_default=True)
@@ -114,14 +143,16 @@ def main():
     needs_video_vae = bool(frames or reference_images or reference_videos or any(img is not None for _, img, _ in timeline))
     needs_audio_vae = bool(reference_audios or reference_video_audio or any(sound is not None for _, _, sound in timeline))
 
-    install_prefix24()
+    if encoder["prefix24"]:
+        install_prefix24()
     with torch.inference_mode():
-        clip, = nodes.CLIPLoader().load_clip("qwen3vl_4b_int8_convrot.safetensors", "krea2")
-        projection_file = {
-            "v3-mlp": "mmh3-4b-ClipProj-v3-mlp.safetensors",
-            "v3.1": "mmh3-4b-ClipProj-v3.1.safetensors",
-        }[args.projection]
-        clip, = projection.apply(clip, projection_file)
+        clip, = nodes.CLIPLoader().load_clip(encoder["file"], encoder["clip_type"])
+        if projection is not None:
+            projection_file = {
+                "v3-mlp": "mmh3-4b-ClipProj-v3-mlp.safetensors",
+                "v3.1": "mmh3-4b-ClipProj-v3.1.safetensors",
+            }[args.projection]
+            clip, = projection.apply(clip, projection_file)
         vae = None
         audio_vae = None
         if needs_video_vae:
@@ -181,8 +212,9 @@ def main():
 
     torch.cuda.synchronize()
     result = {
-        "encoder": "Qwen3-VL 4B INT8 Prefix24",
-        "projection": args.projection,
+        "encoder": encoder["file"],
+        "text_encoder": args.text_encoder,
+        "projection": args.projection if projection is not None else None,
         "audio_vae_fp32": os.getenv("H3_AUDIO_VAE_FP32", "0") == "1",
         "anchors": [anchor["resolved_frame_index"] for anchor in metadata.get("minimax_keyframes", ())],
         "references": len(metadata.get("minimax_refs", ())),

@@ -55,6 +55,20 @@ The default FL2VA task (first/last-frame and text-to-video) requires 6 core weig
 | `text_encoder` | `qwen3vl_4b_int8_convrot.safetensors` | Stick9190 | [Stick9190/qwen3vl_4b_int8_convrot](https://huggingface.co/Stick9190/qwen3vl_4b_int8_convrot/resolve/d9449494156acb47a84c68777d78bd8d9d5df97d/qwen3vl_4b_int8_convrot.safetensors) | 5,374,169,456 bytes (~5.37 GB) | `ebbb3efdf4a6e1b766e32f6dc4fa92af9530edede0968c070b3e604aeca413aa` | `condition-models/` | Resides only during conditioning |
 | `clip_projection` | `mmh3-4b-ClipProj-v3.1.safetensors` | NicoLab28 | [NicoLab28/ClipProj-MiniMax-H3](https://huggingface.co/NicoLab28/ClipProj-MiniMax-H3/resolve/main/mmh3-4b-ClipProj-v3.1.safetensors) | 26,256,128 bytes (~26.3 MB) | `0184e5c8d666a131962506d21949c2d8a8c6f33445b7b5e347e9a7e0a5baa819` | `condition-models/` | Resides only during conditioning |
 
+### 2.1 Official Text Encoder Alternative (Qwen3-VL-32B)
+
+The two community conditioning files above approximate the official MiniMax H3 conditioning encoder, which is **Qwen3-VL-32B truncated to the first 50 of its 64 layers** (hidden size 5120, no final norm, no lm_head). That hidden size is exactly the input width of the backbone's `condition_proj`, so the official encoder feeds the DiT directly.
+
+The `ClipProj` regression that replaces it reports its own fidelity in the checkpoint metadata: `r2_test = 0.4755`, `cos_test = 0.6874` against the official encoder over 3,331 training prompts.
+
+The official encoder is supported natively by ComfyUI (`TEModel.QWEN3VL_32B`) and needs neither `ClipProj` nor the 24-layer prefix patch:
+
+| ID | File Name | Upstream Publisher | Canonical Upstream Source | File Size | SHA-256 Digest | Recommended Path |
+|---|---|---|---|---:|---|---|
+| `text_encoder` | `qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors` | Comfy-Org | [Comfy-Org/MiniMax-H3](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors) | 15,687,142,551 bytes (~15.7 GB) | `35a88d51044231fe332301d7a62aa81e3f2cba62febeb446e2c1e3e0ef76f2c6` | `condition-models/` |
+
+Select it with `H3_TEXT_ENCODER=32b`. The file is larger than consumer VRAM, so this path runs the encoder with ComfyUI dynamic VRAM (part of the model stays on CPU) and reserves less VRAM than the 4B path. Its asset entry lives in [`runtime/models/conditioning-32b.json`](runtime/models/conditioning-32b.json).
+
 ---
 
 ## 3. Optional Ref2VA Reference Pair
@@ -115,4 +129,10 @@ All six weight files verified for variant fl2va
 Download directly from upstream publishers with resume support and atomic write:
 ```bash
 uv run python scripts/fetch_weights.py --fetch --models weights/ --condition-models condition-models/
+```
+
+Verify or fetch the official 32B text encoder instead of the community 4B pair:
+```bash
+uv run python scripts/fetch_weights.py --check --text-encoder 32b --models weights/ --condition-models condition-models/
+uv run python scripts/fetch_weights.py --fetch --text-encoder 32b --models weights/ --condition-models condition-models/
 ```

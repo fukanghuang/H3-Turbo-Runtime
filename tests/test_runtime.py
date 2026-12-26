@@ -138,6 +138,51 @@ class PackageTests(unittest.TestCase):
         self.assertIn('default=os.getenv("H3_CLIPPROJ_VERSION", "v3.1")', encoder)
         self.assertIn(asset["name"], encoder)
 
+    def test_official_32b_conditioning_encoder_replaces_clipproj(self):
+        from model_assets import selected_conditioning
+
+        manifest = json.loads((ROOT / "runtime/models/manifest.json").read_text())
+        community = selected_conditioning(manifest, "4b")
+        official = selected_conditioning(manifest, "32b")
+        self.assertEqual(
+            {x["id"] for x in community}, {"text_encoder", "clip_projection"}
+        )
+        self.assertEqual({x["id"] for x in official}, {"text_encoder"})
+        encoder = official[0]
+        self.assertEqual(
+            encoder["name"], "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors"
+        )
+        self.assertEqual(encoder["bytes"], 15687142551)
+        self.assertEqual(
+            encoder["sha256"],
+            "35a88d51044231fe332301d7a62aa81e3f2cba62febeb446e2c1e3e0ef76f2c6",
+        )
+        with self.assertRaises(ValueError):
+            selected_conditioning(manifest, "8b")
+
+    def test_conditioning_script_branches_on_the_text_encoder(self):
+        script = ROOT / "custom_nodes/h3_turbo_runtime/prepare_condition.py"
+        tree = ast.parse(script.read_text(encoding="utf-8"))
+        encoders = next(
+            ast.literal_eval(node.value)
+            for node in tree.body
+            if isinstance(node, ast.Assign)
+            and any(
+                isinstance(t, ast.Name) and t.id == "TEXT_ENCODERS"
+                for t in node.targets
+            )
+        )
+        self.assertEqual(sorted(encoders), ["32b", "4b"])
+        self.assertEqual(encoders["4b"]["clip_type"], "krea2")
+        self.assertTrue(encoders["4b"]["projection"])
+        self.assertTrue(encoders["4b"]["prefix24"])
+        self.assertFalse(encoders["4b"]["dynamic_vram"])
+        self.assertEqual(encoders["32b"]["clip_type"], "minimax")
+        self.assertFalse(encoders["32b"]["projection"])
+        self.assertFalse(encoders["32b"]["prefix24"])
+        self.assertTrue(encoders["32b"]["dynamic_vram"])
+        self.assertLess(encoders["32b"]["reserve_vram"], encoders["4b"]["reserve_vram"])
+
     def test_module_names_do_not_refer_to_removed_experiment_imports(self):
         for source in list((ROOT / "runtime").rglob("*.py")):
             text = source.read_text()

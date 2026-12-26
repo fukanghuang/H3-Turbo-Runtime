@@ -154,3 +154,22 @@ class WorkbenchInputTests(TestCase):
             resolved = module.resolve_guide({"frame_idx": 12, "audio": "guide.wav"})
             self.assertEqual(resolved["frame_idx"], 12)
             self.assertTrue(resolved["audio"].endswith("guide.wav"))
+
+    def test_reference_list_is_equivalent_to_images_object(self):
+        with tempfile.TemporaryDirectory() as root:
+            for name in ("character.png", "scene.png"):
+                (Path(root) / name).touch()
+            module = load_node(Path(root))
+            listed = module.resolve_references(["character.png", "scene.png"])
+            named = module.resolve_references({"images": ["character.png", "scene.png"]})
+            self.assertEqual(listed, named)
+            self.assertEqual(len(listed["images"]), 2)
+            self.assertEqual(listed["audios"], [])
+            self.assertEqual(listed["videos"], [])
+            self.assertTrue(listed["images"][0].endswith("character.png"))
+            self.assertTrue(
+                module.H3TurboRuntime.VALIDATE_INPUTS(
+                    "Reference to video", "", 5.0, 8, 4106, "stream",
+                    references_json=json.dumps(["character.png", "scene.png"]),
+                )
+            )

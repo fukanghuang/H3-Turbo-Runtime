@@ -47,6 +47,8 @@ def resolve_guide(guide):
 
 
 def resolve_references(references):
+    if isinstance(references, list):
+        references = {"images": references}
     if not isinstance(references, dict):
         raise ValueError("references_json must contain an object")
     resolved = {"images": [input_image(name) for name in references.get("images", [])],
