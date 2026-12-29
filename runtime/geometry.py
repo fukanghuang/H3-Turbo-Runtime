@@ -65,6 +65,28 @@ def from_seconds(duration_s, *, width=WIDTH, height=HEIGHT, output_fps=FPS):
     return Geometry(value, export_frames, native, video_t, audio_t, width, height, output_fps)
 
 
+def source_frames(geometry, anchor_end=None):
+    """How many leading native frames the MP4 is made from.
+
+    The model always renders on the 17k+5 grid, usually past the requested
+    duration. The surplus tail is cut so motion keeps its native speed. Only
+    when an anchor (last frame or late guide) sits in that tail is the whole
+    native timeline squeezed into the requested duration instead.
+    """
+    wanted = int((Decimal(str(geometry.requested_s)) * FPS).to_integral_value(rounding=ROUND_HALF_UP))
+    wanted = min(wanted, geometry.native_frames)
+    if anchor_end is not None and anchor_end >= wanted:
+        return geometry.native_frames
+    return wanted
+
+
+def frame_indexes(source, export):
+    """Native frame shown at each exported frame."""
+    if export == 1:
+        return [0]
+    return [round(i * (source - 1) / (export - 1)) for i in range(export)]
+
+
 def as_metadata(geometry):
     return {"duration_requested_s": geometry.requested_s,
             "duration_exported_s": geometry.exported_s,

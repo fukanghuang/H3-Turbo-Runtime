@@ -42,14 +42,14 @@ def verify_weights(model_root, manifest, *, hashes=False, variant="fl2va", adapt
             print(f"通过 {asset['name']}")
 
 
-def mux(out, geometry):
+def mux(out, geometry, source_frames):
     """Mux native video/audio and verify duration, dimensions and stream format."""
     video = out / "video.mp4"
     audio = out / "audio.f32le"
     destination = out / "output.mp4"
     temporary = out / "final.partial.mp4"
     samples = geometry.audio_samples
-    audio_filter = (f"atempo={geometry.native_frames/(24 * geometry.exported_s):.10f},"
+    audio_filter = (f"atempo={source_frames/(24 * geometry.exported_s):.10f},"
                     f"apad=whole_len={samples},atrim=end_sample={samples}")
     subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-n", "-i", str(video),
                     "-f", "f32le", "-ar", "32000", "-ac", "2", "-i", str(audio),
@@ -137,7 +137,7 @@ def render(args, manifest):
                 stages[stage] = json.loads((args.out / f"{stage}.json").read_text())
                 if stage == "sample" and fixture and stages[stage]["latent_sha256"] != case["expected_latent_sha256"]:
                     raise RuntimeError("The bundled example latents differ from their qualified reference")
-            film = mux(args.out, geometry)
+            film = mux(args.out, geometry, stages["video"]["source_frames"])
         finally:
             if monitor is not None:
                 monitor.terminate()

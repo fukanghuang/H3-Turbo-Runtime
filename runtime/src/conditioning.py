@@ -58,6 +58,28 @@ def encode_condition(positive, latent):
     return cpu, metadata
 
 
+def anchor_end(guides):
+    """Last native frame pinned by (frame, video_latent_t) guides, or None."""
+    ends = [frame + (1 if latent_t in (None, 1) else (latent_t - 2) // 5 * 17 + 5) - 1
+            for frame, latent_t in guides]
+    return max(ends, default=None)
+
+
+def read_anchor_end(path):
+    """anchor_end() of a saved condition file, without loading its tensors."""
+    from safetensors import safe_open
+
+    with safe_open(path, framework="pt", device="cpu") as file:
+        metadata = file.metadata() or {}
+        if metadata.get(SCHEMA_KEY) == "2":
+            return anchor_end(
+                (int(guide["frame"]),
+                 file.get_slice(guide["video_key"]).get_shape()[2] if "video_key" in guide else None)
+                for guide in json.loads(metadata["h3_guides"]))
+        return anchor_end((int(key[6:]), None) for key in file.keys()
+                          if key.startswith("frame_") and key[6:].isdigit())
+
+
 def load_condition(path, geometry):
     import torch
     from comfy.nested_tensor import NestedTensor
