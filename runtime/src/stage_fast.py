@@ -128,7 +128,9 @@ def main():
     sys.path.insert(1, str(args.comfy))
     sys.argv = [sys.argv[0], "--fp16-unet", vae_flag_for_stage(args.stage), "--reserve-vram",
                 str(4.5 if args.reserve_vram is None else args.reserve_vram), "--disable-xformers",
-                "--disable-pinned-memory", "--use-ck-attention", "--disable-dynamic-vram"]
+                "--use-ck-attention", "--disable-dynamic-vram"]
+    if os.getenv("H3_PINNED_MEMORY", "0") != "1":
+        sys.argv.append("--disable-pinned-memory")
     import comfy.options
     comfy.options.enable_args_parsing()
     import folder_paths

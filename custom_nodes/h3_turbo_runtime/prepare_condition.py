@@ -13,9 +13,12 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "runtime"))
 from geometry import as_metadata, from_seconds
+from model_assets import selected_weights
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "runtime" / "src"))
 from conditioning import encode_condition
 from media import image as read_image, video as read_video, audio as read_audio
+
+MANIFEST = Path(__file__).resolve().parents[2] / "runtime" / "models" / "manifest.json"
 
 # 官方条件编码器直接输出 5120 维隐状态，与 H3 主干 condition_proj 的输入维度一致。
 # 社区 4B 通道只有 2560 维，需要 ClipProj 把它第 24 层的输出映射到同一维度。
@@ -33,9 +36,10 @@ TEXT_ENCODERS = {
         "clip_type": "minimax",
         "projection": False,
         "prefix24": False,
-        # 官方权重比显存还大，必须让 ComfyUI 按可用显存动态卸载部分层到 CPU
-        "reserve_vram": 1.0,
-        "dynamic_vram": True,
+        # 32B 权重 15.7GB 比 16GB 显卡的整张显存还大。关掉动态显存，走 ComfyUI 的
+        # 分块加载：放不下的层留在内存里，按层搬到显存上算；4.5GB 留作反量化临时空间。
+        "reserve_vram": 4.5,
+        "dynamic_vram": False,
     },
 }
 
@@ -82,7 +86,9 @@ def main():
     sys.path.insert(1, str(comfy))
     reserve_vram = args.reserve_vram if args.reserve_vram is not None else encoder["reserve_vram"]
     sys.argv = [sys.argv[0], "--fp16-vae", "--reserve-vram", str(reserve_vram), "--disable-xformers",
-                "--disable-pinned-memory", "--use-ck-attention"]
+                "--use-ck-attention"]
+    if os.getenv("H3_PINNED_MEMORY", "0") != "1":
+        sys.argv.append("--disable-pinned-memory")
     if not encoder["dynamic_vram"]:
         sys.argv.append("--disable-dynamic-vram")
     import comfy.options
@@ -156,7 +162,10 @@ def main():
         vae = None
         audio_vae = None
         if needs_video_vae:
-            vae, = nodes.VAELoader().load_vae("minimax_h3_video_vae_int8_convrot.safetensors")
+            manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+            video_vae = next(entry["name"] for entry in selected_weights(manifest, "fl2va")
+                             if entry["id"] == "video_vae")
+            vae, = nodes.VAELoader().load_vae(video_vae)
             original_encode = vae.encode
             released = False
 

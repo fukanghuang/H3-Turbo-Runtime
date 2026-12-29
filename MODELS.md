@@ -32,7 +32,7 @@ The complete inference pipeline connects the following specialized upstream comp
                          ▼ Video/Audio Latents
 ┌─────────────────────────────────────────────────────┐
 │  3. Native Audiovisual Codec Pipeline               │
-│     - Official INT8 ConvRot Video VAE (tiled)       │
+│     - Official FP16 Video VAE (tiled)               │
 │     - Official FP32 Audio VAE                       │
 └────────────────────────┬────────────────────────────┘
                          │
@@ -44,13 +44,13 @@ The complete inference pipeline connects the following specialized upstream comp
 
 ## 2. Canonical Upstream Asset Registry (Core 6 Weights)
 
-The default FL2VA task (first/last-frame and text-to-video) requires 6 core weight files totaling **23.67 GB** (22.05 GiB):
+The default FL2VA task (first/last-frame and text-to-video) requires 6 core weight files totaling **25.71 GB** (23.94 GiB):
 
 | ID | File Name | Upstream Publisher | Canonical Upstream Source (Pinned HuggingFace URL) | File Size | SHA-256 Digest | Recommended Path | GPU Memory Lifecycle |
 |---|---|---|---|---:|---|---|---|
 | `dit` | `MiniMax-H3-fl2va-pruned-comfy-w4a8.safetensors` | joeygambino | [joeygambino/MiniMax-H3-comfy-native-fl2va](https://huggingface.co/joeygambino/MiniMax-H3-comfy-native-fl2va/resolve/d24400b69702a0e242351a945bb23f22f702b36b/MiniMax-H3-fl2va-pruned-comfy-w4a8.safetensors) | 12,540,870,488 bytes (~12.54 GB) | `18ce05a9e588618db5ae6dca380f242bf8041d9d47f3ffb5cd80d9dec9f9b1ec` | `weights/` | Resides only during denoise |
 | `lora` | `minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors` | lightx2v | [lightx2v/Minimax-h3-Turbo](https://huggingface.co/lightx2v/Minimax-h3-Turbo/resolve/c2bf13b837e33bd851b370285fc7db99482d2ab2/minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors) | 1,956,193,000 bytes (~1.96 GB) | `2339acdf19bfe123f46b971ea35d367a84adb85de43627e1eceafa5a5b2b111e` | `weights/` | Resides only during denoise |
-| `video_vae` | `minimax_h3_video_vae_int8_convrot.safetensors` | Kijai | [Kijai/MiniMax-H3-experimental](https://huggingface.co/Kijai/MiniMax-H3-experimental/resolve/c2e7b89b1800123c49a0f620a1932c01d8952256/minimax_h3_video_vae_int8_convrot.safetensors) | 3,171,670,912 bytes (~3.17 GB) | `9bb2d96f218c76babd85e0611b85ca8fb330a90546c01a0005e8a58a59593410` | `weights/` | Keyframe encode & video decode |
+| `video_vae` | `minimax_h3_video_vae_fp16.safetensors` | Comfy-Org | [Comfy-Org/MiniMax-H3](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/vae/minimax_h3_video_vae_fp16.safetensors) | 5,207,808,496 bytes (~5.21 GB) | `7c1f131492e7eddacaac9069a61b81bdd39de5cc96561e677c5eab1cdce5e522` | `weights/` | Keyframe encode & video decode |
 | `audio_vae` | `minimax_h3_audio_vae_fp32.safetensors` | Comfy-Org | [Comfy-Org/MiniMax-H3](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/3f57e82/vae/minimax_h3_audio_vae_fp32.safetensors) | 605,254,808 bytes (~0.61 GB) | `8e505d95dd1561d47abd43d4238fd40d9bb1ae9e147ed0a4cba778d76ae4db48` | `weights/` | Resides only during audio decode |
 | `text_encoder` | `qwen3vl_4b_int8_convrot.safetensors` | Stick9190 | [Stick9190/qwen3vl_4b_int8_convrot](https://huggingface.co/Stick9190/qwen3vl_4b_int8_convrot/resolve/d9449494156acb47a84c68777d78bd8d9d5df97d/qwen3vl_4b_int8_convrot.safetensors) | 5,374,169,456 bytes (~5.37 GB) | `ebbb3efdf4a6e1b766e32f6dc4fa92af9530edede0968c070b3e604aeca413aa` | `condition-models/` | Resides only during conditioning |
 | `clip_projection` | `mmh3-4b-ClipProj-v3.1.safetensors` | NicoLab28 | [NicoLab28/ClipProj-MiniMax-H3](https://huggingface.co/NicoLab28/ClipProj-MiniMax-H3/resolve/main/mmh3-4b-ClipProj-v3.1.safetensors) | 26,256,128 bytes (~26.3 MB) | `0184e5c8d666a131962506d21949c2d8a8c6f33445b7b5e347e9a7e0a5baa819` | `condition-models/` | Resides only during conditioning |
@@ -67,7 +67,7 @@ The official encoder is supported natively by ComfyUI (`TEModel.QWEN3VL_32B`) an
 |---|---|---|---|---:|---|---|
 | `text_encoder` | `qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors` | Comfy-Org | [Comfy-Org/MiniMax-H3](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors) | 15,687,142,551 bytes (~15.7 GB) | `35a88d51044231fe332301d7a62aa81e3f2cba62febeb446e2c1e3e0ef76f2c6` | `condition-models/` |
 
-Select it with `H3_TEXT_ENCODER=32b`. The file is larger than consumer VRAM, so this path runs the encoder with ComfyUI dynamic VRAM (part of the model stays on CPU) and reserves less VRAM than the 4B path. Its asset entry lives in [`runtime/models/conditioning-32b.json`](runtime/models/conditioning-32b.json).
+Select it with `H3_TEXT_ENCODER=32b`. The file is larger than consumer VRAM (15.7 GB vs 16 GB cards), so this path disables ComfyUI dynamic VRAM and keeps the 4.5 GB VRAM reserve: ComfyUI block-loads the encoder, keeps the layers that do not fit in VRAM in system RAM, and moves them to the GPU layer by layer. Its asset entry lives in [`runtime/models/conditioning-32b.json`](runtime/models/conditioning-32b.json).
 
 ---
 
@@ -92,7 +92,7 @@ H3-Turbo-Runtime/
 ├── weights/
 │   ├── MiniMax-H3-fl2va-pruned-comfy-w4a8.safetensors
 │   ├── minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors
-│   ├── minimax_h3_video_vae_int8_convrot.safetensors
+│   ├── minimax_h3_video_vae_fp16.safetensors
 │   └── minimax_h3_audio_vae_fp32.safetensors
 └── condition-models/
     ├── qwen3vl_4b_int8_convrot.safetensors
@@ -104,7 +104,7 @@ If these weights already exist in your local ComfyUI installation, symlink them 
 ```bash
 ln -s /path/to/ComfyUI/models/diffusion_models/MiniMax-H3-fl2va-pruned-comfy-w4a8.safetensors weights/
 ln -s /path/to/ComfyUI/models/loras/minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors weights/
-ln -s /path/to/ComfyUI/models/vae/minimax_h3_video_vae_int8_convrot.safetensors weights/
+ln -s /path/to/ComfyUI/models/vae/minimax_h3_video_vae_fp16.safetensors weights/
 ln -s /path/to/ComfyUI/models/vae/minimax_h3_audio_vae_fp32.safetensors weights/
 ln -s /path/to/ComfyUI/models/text_encoders/qwen3vl_4b_int8_convrot.safetensors condition-models/
 ln -s /path/to/ComfyUI/models/clip_projections/mmh3-4b-ClipProj-v3.1.safetensors condition-models/
@@ -136,3 +136,16 @@ Verify or fetch the official 32B text encoder instead of the community 4B pair:
 uv run python scripts/fetch_weights.py --check --text-encoder 32b --models weights/ --condition-models condition-models/
 uv run python scripts/fetch_weights.py --fetch --text-encoder 32b --models weights/ --condition-models condition-models/
 ```
+
+---
+
+## 6. Runtime Memory Switches
+
+Both switches default to off and only change where LoRA weights live and how host memory is copied; numerical behavior is unchanged.
+
+| Environment Variable | Default | Effect | Extra VRAM |
+|---|---|---|---|
+| `H3_LORA_RESIDENT=1` | off | The LoRA adapter converts its FP16 `lora_A` / `lora_B` tensors once on first use and keeps them on the GPU for the rest of the sampling run, instead of re-reading them from the CPU-side safetensors on every step. | About 2 GB (one LoRA file, FP16) |
+| `H3_PINNED_MEMORY=1` | off | Removes the `--disable-pinned-memory` flag from the condition-encoding and sampling subprocesses, so ComfyUI uses pinned host memory for host-to-device copies. | None |
+
+Set them in the same environment that starts ComfyUI (for example the `run.sh` that exports `H3_RUNTIME_*`). The child processes inherit them through `H3TurboRuntime`. With 48 GB cards both can stay on; on 8–16 GB cards leave them off unless a measurement shows a gain.

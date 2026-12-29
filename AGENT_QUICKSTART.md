@@ -27,7 +27,7 @@ test -f runtime/examples/nora/condition.safetensors && echo "example condition: 
 判断：
 
 - 没有 GPU 或 `nvidia-smi` 失败 → 停，报告。
-- 磁盘剩余 < 30GB → 停（CLI 只取 4 份主权重约 18.27GB，另留输出与缓存）。
+- 磁盘剩余 < 32GB → 停（CLI 只取 4 份主权重约 20.31GB，另留输出与缓存）。
 - 已有 ComfyUI 源码、`weights/`、示例条件 → 记下来，后面跳过对应步骤。
 
 ## 2. 先停下来问用户
@@ -36,7 +36,7 @@ test -f runtime/examples/nora/condition.safetensors && echo "example condition: 
 
 要问的项：
 
-1. 只跑 CLI 需要 4 份主权重，约 18.27GB；如果也要 ComfyUI 文本条件，是 6 份、约 23.67GB。选哪种？
+1. 只跑 CLI 需要 4 份主权重，约 20.31GB；如果也要 ComfyUI 文本条件，是 6 份、约 25.71GB。选哪种？
 2. ComfyUI 源码是否已有？没有的话，是否允许准备一份？
 3. 现在是否允许跑 GPU 生成？
 
@@ -44,7 +44,7 @@ test -f runtime/examples/nora/condition.safetensors && echo "example condition: 
 
 > 本机检测到：<GPU / 显存 / 磁盘 / ComfyUI / 权重 / 示例条件状态>。
 > 缺 <X / Y / Z>，需要你确认：
-> 1) 只取 CLI 的 4 份主权重（约 18.27GB），还是连 ComfyUI 条件一起取 6 份（约 23.67GB）？
+> 1) 只取 CLI 的 4 份主权重（约 20.31GB），还是连 ComfyUI 条件一起取 6 份（约 25.71GB）？
 > 2) 是否允许准备 ComfyUI 源码？用已有的还是新装？
 > 3) 现在是否允许跑 GPU 生成？
 > 你确认后我再继续。
@@ -70,7 +70,7 @@ uv run pytest -q
 uv run python scripts/fetch_weights.py --fetch --skip-conditioning
 ```
 
-4 份主权重，约 18.27GB，落到 `weights/`。之后要用 ComfyUI 文本条件，再跑一次不带 `--skip-conditioning` 的 `--fetch`，补 2 份。
+4 份主权重，约 20.31GB，落到 `weights/`。之后要用 ComfyUI 文本条件，再跑一次不带 `--skip-conditioning` 的 `--fetch`，补 2 份。
 
 ### 3.3 ComfyUI 源码（缺才做，先确认）
 

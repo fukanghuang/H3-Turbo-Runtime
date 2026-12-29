@@ -36,10 +36,10 @@
     },
     {
       "id": "video_vae",
-      "name": "minimax_h3_video_vae_int8_convrot.safetensors",
-      "bytes": 3171670912,
-      "sha256": "9bb2d96f218c76babd85e0611b85ca8fb330a90546c01a0005e8a58a59593410",
-      "source": "https://huggingface.co/Kijai/MiniMax-H3-experimental/blob/c2e7b89b1800123c49a0f620a1932c01d8952256/minimax_h3_video_vae_int8_convrot.safetensors"
+      "name": "minimax_h3_video_vae_fp16.safetensors",
+      "bytes": 5207808496,
+      "sha256": "7c1f131492e7eddacaac9069a61b81bdd39de5cc96561e677c5eab1cdce5e522",
+      "source": "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/vae/minimax_h3_video_vae_fp16.safetensors"
     },
     {
       "id": "audio_vae",

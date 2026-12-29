@@ -114,6 +114,32 @@ class PackageTests(unittest.TestCase):
             "ddb5e0590ec4702b8024c123c3e8b1d64539ba85446860e86c45783be8c3a09f",
         )
 
+    def test_video_vae_is_official_fp16_and_conditioning_reads_manifest(self):
+        manifest = json.loads((ROOT / "runtime/models/manifest.json").read_text())
+        vae = next(x for x in manifest["weights"] if x["id"] == "video_vae")
+        self.assertEqual(vae["name"], "minimax_h3_video_vae_fp16.safetensors")
+        self.assertEqual(vae["bytes"], 5207808496)
+        self.assertEqual(
+            vae["sha256"],
+            "7c1f131492e7eddacaac9069a61b81bdd39de5cc96561e677c5eab1cdce5e522",
+        )
+        script = (ROOT / "custom_nodes/h3_turbo_runtime/prepare_condition.py").read_text(
+            encoding="utf-8"
+        )
+        self.assertNotIn("minimax_h3_video_vae_int8_convrot.safetensors", script)
+        self.assertIn("selected_weights", script)
+
+    def test_memory_switches_default_off(self):
+        for relative in (
+            "runtime/src/stage_fast.py",
+            "runtime/src/stage_stream.py",
+            "custom_nodes/h3_turbo_runtime/prepare_condition.py",
+        ):
+            text = (ROOT / relative).read_text(encoding="utf-8")
+            self.assertIn('os.getenv("H3_PINNED_MEMORY", "0") != "1"', text, relative)
+        lora = (ROOT / "runtime/src/lora_adapter.py").read_text(encoding="utf-8")
+        self.assertIn('os.getenv("H3_LORA_RESIDENT", "0") == "1"', lora)
+
     def test_source_import_syntax(self):
         for source in sorted((ROOT / "runtime").rglob("*.py")):
             with self.subTest(source=source.name):
@@ -180,8 +206,10 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(encoders["32b"]["clip_type"], "minimax")
         self.assertFalse(encoders["32b"]["projection"])
         self.assertFalse(encoders["32b"]["prefix24"])
-        self.assertTrue(encoders["32b"]["dynamic_vram"])
-        self.assertLess(encoders["32b"]["reserve_vram"], encoders["4b"]["reserve_vram"])
+        # 32B 权重比 16GB 显卡显存还大，不能开动态显存（会在反量化时爆显存），
+        # 走 ComfyUI 的分块加载并留 4.5GB 余量。
+        self.assertFalse(encoders["32b"]["dynamic_vram"])
+        self.assertGreaterEqual(encoders["32b"]["reserve_vram"], 4.0)
 
     def test_module_names_do_not_refer_to_removed_experiment_imports(self):
         for source in list((ROOT / "runtime").rglob("*.py")):

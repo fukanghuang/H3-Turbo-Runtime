@@ -2,6 +2,7 @@
 from argparse import ArgumentParser
 import hashlib
 import json
+import os
 from pathlib import Path
 import resource
 import sys
@@ -130,7 +131,9 @@ def main():
     sys.path.insert(1, str(args.comfy))
     sys.argv = [sys.argv[0], "--fp16-unet", vae_flag_for_stage(args.stage), "--reserve-vram",
                 str(1.1 if args.reserve_vram is None else args.reserve_vram), "--disable-xformers",
-                "--disable-pinned-memory", "--use-ck-attention", "--disable-dynamic-vram"]
+                "--use-ck-attention", "--disable-dynamic-vram"]
+    if os.getenv("H3_PINNED_MEMORY", "0") != "1":
+        sys.argv.append("--disable-pinned-memory")
     import comfy.options
     comfy.options.enable_args_parsing()
     import folder_paths

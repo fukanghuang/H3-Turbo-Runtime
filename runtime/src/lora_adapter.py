@@ -1,6 +1,7 @@
 """Keep H3's W4A8 linears and apply the LightX2V low-rank residual layer by layer."""
 from collections import Counter
 from contextlib import contextmanager, ExitStack
+import os
 
 from safetensors import safe_open
 import torch
@@ -28,12 +29,18 @@ class Adapter:
         self.stats = stats
         self.role = ".".join(prefix.split(".")[-2:])
         self.compact = compact if self.role == "attn.qkv_proj" else None
+        self._resident = {}
 
     def weights(self, device):
         self.stats["calls"][self.prefix] += 1
+        resident = os.getenv("H3_LORA_RESIDENT", "0") == "1"
+        if resident and device in self._resident:
+            return self._resident[device]
         down = self.tensors.get_tensor(self.down_key).to(device=device,dtype=torch.float16)
         source = self.compact if self.compact is not None else self.tensors
         up = source.get_tensor(self.up_key).to(device=device,dtype=torch.float16)
+        if resident:
+            self._resident[device] = (down, up)
         return down, up
 
     def add(self, output, x, weights):
