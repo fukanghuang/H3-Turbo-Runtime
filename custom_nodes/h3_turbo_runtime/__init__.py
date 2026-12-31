@@ -13,7 +13,6 @@ import folder_paths
 from comfy.model_management import throw_exception_if_processing_interrupted
 from comfy.utils import ProgressBar
 
-
 TEXT = "Text to video"
 FRAMES = "First and last frame"
 TIMELINE = "Timeline guides"
@@ -76,6 +75,18 @@ def choose_model_variant(requested, mode, references):
         return requested
     has_references = any(references.get(key) for key in ("images", "videos", "audios"))
     return "ref2va" if mode == REFERENCE or has_references else "fl2va"
+
+
+def release_comfy_models_before_h3():
+    """H3 用独立子进程跑编码和渲染，启动前先释放 ComfyUI 里常驻的图片模型，避免显存叠加。"""
+    try:
+        import gc
+        from comfy import model_management
+        model_management.unload_all_models()
+        gc.collect()
+        model_management.soft_empty_cache()
+    except Exception as error:
+        print(f"[H3TurboRuntime] 释放已加载模型失败，继续启动 H3: {error}", flush=True)
 
 
 def run_logged(command, cwd, path, env):
@@ -406,6 +417,7 @@ class H3TurboRuntime:
         command.extend(("--variant", selected_variant))
         request_file = task / "request.json"
         request_file.write_text(json.dumps(request, ensure_ascii=False), encoding="utf-8")
+        release_comfy_models_before_h3()
         progress = ProgressBar(3)
         conditioning = [python, "-u", str(Path(__file__).with_name("prepare_condition.py")),
                         "--comfy", str(comfy), "--models", models,
